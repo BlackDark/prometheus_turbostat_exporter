@@ -1,7 +1,7 @@
 [tools]
 actionlint = "1.7.12"
 go = "1.27.4"
-golangci-lint = "2.15.0"
+golangci-lint = "2.16.0"
 zizmor = "1.33.1"
 
 [tasks.check]
