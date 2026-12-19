@@ -20,7 +20,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-X 'main.Version=${BUILD_VERSION
 # package with an older turbostat that doesn't recognize newer CPU
 # generations. This trades reproducible package versions for turbostat
 # currency; the base image itself is still pinned by digest below.
-FROM debian:sid-slim@sha256:221cb1673dc474811ff69c5d40750ad1c7043b45df553072709a58328b6a156e
+FROM debian:sid-slim@sha256:40de50ee520dad8e29b19eaed883976b79ec3af4c9d69aaf0425b24db32df6df
 
 RUN <<EOF
     set -eu
