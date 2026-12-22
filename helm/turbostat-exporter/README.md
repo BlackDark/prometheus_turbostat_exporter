@@ -62,8 +62,8 @@ turbostat's own error message when this happens is "try chown or chmod +r
 
 See [values.yaml](./values.yaml) for the full list. Notable ones:
 
-- `image.tag` — defaults to `.Chart.AppVersion`. Override to pin an exact
-  exporter version or track `main`.
+- `image.tag` — pinned to a release and its digest. Override to use another
+  exporter version or `main`; empty falls back to `.Chart.AppVersion`.
 - `background.enabled` / `background.intervalSeconds` /
   `defaultCollectSeconds` — how often and how long turbostat samples for.
 - `basicAuth.*` — enable HTTP basic auth on `/metrics`. Use
