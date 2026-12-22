@@ -1,4 +1,4 @@
 {
   ".": "1.0.2",
-  "helm/turbostat-exporter": "0.1.0"
+  "helm/turbostat-exporter": "0.1.1"
 }
