@@ -10,6 +10,11 @@
   postUpdateOptions: ["gomodTidy", "gomodUpdateImportPaths"],
   packageRules: [
     {
+      description: "Runtime base image ships in the published image, so its update must release",
+      matchPackageNames: ["debian"],
+      semanticCommitType: "fix",
+    },
+    {
       description: "Majors: one PR each, merged by hand",
       groupName: null,
       matchUpdateTypes: ["major"],

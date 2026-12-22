@@ -17,7 +17,7 @@ A Helm chart is available at [`helm/turbostat-exporter`](../helm/turbostat-expor
 published as an OCI artifact:
 
 ```bash
-helm install turbostat-exporter oci://ghcr.io/blackdark/charts/turbostat-exporter --version 0.1.0
+helm install turbostat-exporter oci://ghcr.io/blackdark/charts/turbostat-exporter --version 0.1.0 # x-release-please-version
 ```
 
 It deploys turbostat-exporter as a **DaemonSet** (one pod per node, since

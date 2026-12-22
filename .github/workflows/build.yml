@@ -3,11 +3,18 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ["v*.*.*"] # Release step attaches binaries on tag pushes
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_call:
+    inputs:
+      tag:
+        required: false
+        type: string
   workflow_dispatch:
+    inputs:
+      tag:
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -27,6 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag }}
           fetch-depth: 2
           persist-credentials: false
       - id: areas
@@ -56,6 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag }}
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2 # zizmor: ignore[cache-poisoning] saves only on main push
         with:
@@ -76,6 +85,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag }}
           persist-credentials: false
       - uses: rlespinasse/github-slug-action@0e3299190dac9a700da92a90de4556116ea965ed # v5.7.1
         with:
@@ -85,8 +95,10 @@ jobs:
           install_args: go
           cache_save: ${{ github.workflow == 'CI' && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
       - name: Build
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -ldflags="-X 'main.Version=${GITHUB_REF_SLUG}'" -o turbostat-exporter-${{ matrix.goos }}-${{ matrix.goarch }}
+          GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -ldflags="-X 'main.Version=${RELEASE_TAG:-$GITHUB_REF_SLUG}'" -o turbostat-exporter-${{ matrix.goos }}-${{ matrix.goarch }}
           chmod +x turbostat-exporter-${{ matrix.goos }}-${{ matrix.goarch }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'pull_request'
@@ -95,19 +107,12 @@ jobs:
           path: turbostat-exporter-${{ matrix.goos }}-${{ matrix.goarch }}
           retention-days: 7
       - name: Release
-        # Match only the app's v*.*.* tags, not helm-vX.Y.Z chart-release
-        # tags (see .github/workflows/helm.yml) - both would otherwise
-        # race to create/attach to a GitHub Release with the same tag name.
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: inputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          tag="${GITHUB_REF#refs/tags/}"
-          if ! gh release create "$tag" --generate-notes turbostat-exporter-*; then
-            gh release upload "$tag" turbostat-exporter-* --clobber
-          fi
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: gh release upload "$RELEASE_TAG" turbostat-exporter-* --clobber
 
   workflow-lint:
     needs: changes

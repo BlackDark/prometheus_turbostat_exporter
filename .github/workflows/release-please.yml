@@ -1,0 +1,60 @@
+name: Release Please
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write # release PR labels
+    outputs:
+      created: ${{ steps.rp.outputs.release_created }}
+      tag: ${{ steps.rp.outputs.tag_name }}
+      chart_created: ${{ steps.rp.outputs['helm/turbostat-exporter--release_created'] }}
+      chart_tag: ${{ steps.rp.outputs['helm/turbostat-exporter--tag_name'] }}
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  binaries:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    uses: ./.github/workflows/build.yml # zizmor: ignore[self-repository] actionlint rejects `$/`
+    permissions:
+      contents: write
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}
+
+  image:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    uses: ./.github/workflows/docker.yml # zizmor: ignore[self-repository] actionlint rejects `$/`
+    permissions:
+      contents: read
+      packages: write
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}
+
+  chart:
+    needs: release-please
+    if: needs.release-please.outputs.chart_created == 'true'
+    uses: ./.github/workflows/helm.yml # zizmor: ignore[self-repository] actionlint rejects `$/`
+    permissions:
+      contents: write
+      packages: write
+    with:
+      tag: ${{ needs.release-please.outputs.chart_tag }}

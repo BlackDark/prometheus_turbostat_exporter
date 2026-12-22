@@ -12,7 +12,7 @@ CI uses one required `check` gate plus actionlint and strict Renovate validation
 
 ## Stack
 
-Follows https://github.com/BlackDark/agent-presets/blob/main/stack/core.md. Existing GoReleaser-style binary, Docker, and Helm release workflows remain specialized.
+Follows https://github.com/BlackDark/agent-presets/blob/main/stack/core.md. The binary, Docker, and Helm workflows stay separate; `release-please.yml` calls them.
 
 ## Map
 
@@ -26,6 +26,8 @@ Follows https://github.com/BlackDark/agent-presets/blob/main/stack/core.md. Exis
 - Conventional Commits, one topic per PR.
 - Squash unless commits need separate review.
 - Force-push only with `--force-with-lease` on own branches.
+- Releases come from release-please: merging its release PR tags and publishes. Close and reopen that PR to start CI.
+- Users get the binaries, the image and the Helm chart; app and chart release separately (`vX.Y.Z`, `helm-vX.Y.Z`). `refactor`, `docs`, `ci`, `test` and `chore` do not release.
 
 ## Boundaries
 
