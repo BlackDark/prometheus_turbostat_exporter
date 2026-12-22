@@ -69,7 +69,6 @@ func createUpdateFunc(parser *internal.TurbostatParser, exporter *internal.Turbo
 
 		var extractedCategories strings.Builder
 		extractedCategories.WriteString("Categories found - ")
-		// Debug: print how many rows are in each category
 		for _, cat := range []string{"package", "core", "cpu", "total"} {
 			catRows := parsedRows[cat]
 			fmt.Fprintf(&extractedCategories, "%s: %d, ", cat, len(catRows))
@@ -77,7 +76,6 @@ func createUpdateFunc(parser *internal.TurbostatParser, exporter *internal.Turbo
 
 		log.Debug().Msgf("%s", extractedCategories.String())
 
-		// Collect all rows from all categories
 		allRows := make([]internal.TurbostatRow, 0)
 		for _, v := range parsedRows {
 			for _, r := range v {
@@ -183,7 +181,6 @@ func parseConfiguration() {
 		}
 	}
 
-	// use the default if not set
 	if val, ok := os.LookupEnv("TURBOSTAT_EXPORTER_DEFAULT_COLLECT_SECONDS"); ok {
 		if convertVal, err := strconv.Atoi(val); err == nil && convertVal > 0 {
 			defaultSleepTimer = time.Duration(convertVal) * time.Second
@@ -224,7 +221,6 @@ func parseConfiguration() {
 		log.Info().Msgf("Running collector in active mode (on request will execute turbostat)")
 	}
 
-	// use the default if not set
 	if val, ok := os.LookupEnv("TURBOSTAT_BASIC_AUTH_ENABLED"); ok {
 		if convertVal, err := strconv.ParseBool(val); err == nil {
 			basicAuthEnabled = convertVal
