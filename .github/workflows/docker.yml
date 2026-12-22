@@ -63,10 +63,14 @@ jobs:
       #   with:
       #     username: ${{ secrets.DOCKERHUB_USERNAME }}
       #     password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - id: rev
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Docker meta for PMS
         id: meta_pms
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
+          labels: org.opencontainers.image.revision=${{ steps.rev.outputs.sha }}
           # list of Docker images to use as base name for tags
           images: |
             ghcr.io/${{ github.repository }}
