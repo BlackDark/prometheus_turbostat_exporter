@@ -5,7 +5,7 @@
 **Prometheus exporter for turbostat: CPU C-states, package states and frequencies on Linux.**<br>
 See how deeply your CPUs sleep, per core and per package, in Grafana.
 
-[![CI](https://github.com/BlackDark/prometheus_turbostat_exporter/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackDark/prometheus_turbostat_exporter/actions/workflows/ci.yml)
+[![CI](https://github.com/BlackDark/prometheus_turbostat_exporter/actions/workflows/build.yml/badge.svg)](https://github.com/BlackDark/prometheus_turbostat_exporter/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/BlackDark/prometheus_turbostat_exporter)](https://github.com/BlackDark/prometheus_turbostat_exporter/releases/latest)
 [![License](https://img.shields.io/github/license/BlackDark/prometheus_turbostat_exporter)](LICENSE)
 
@@ -25,7 +25,8 @@ See how deeply your CPUs sleep, per core and per package, in Grafana.
 ## Install
 
 ```bash
-docker run -p 9101:9101 --privileged ghcr.io/blackdark/prometheus_turbostat_exporter:latest
+docker run -d -p 9101:9101 --privileged ghcr.io/blackdark/prometheus_turbostat_exporter:latest
+sleep 5
 curl http://localhost:9101/metrics
 ```
 

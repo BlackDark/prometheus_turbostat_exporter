@@ -26,6 +26,6 @@ Two independent things can be released from this repository:
   packaged `.tgz` to a GitHub Release.
 
 The chart's version is intentionally independent from the application's
-version (see `appVersion` in `Chart.yaml`, which just documents the exporter
-version the chart defaults to) - a chart-only fix doesn't force an
+version: `image.tag` in `values.yaml` selects the image, and `appVersion` in
+`Chart.yaml` is only the fallback when that tag is empty. A chart-only fix doesn't force an
 application release, and vice versa.
