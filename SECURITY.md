@@ -4,7 +4,7 @@
 
 Report privately via [GitHub security advisories](../../security/advisories/new). Do not open a public issue.
 
-Expect an answer within 7 days. Fixes ship in a patch release; the advisory is published after the release.
+Expect an answer within 7 days. Fixes ship in a new release; the advisory is published after the release.
 
 ## Supported versions
 
