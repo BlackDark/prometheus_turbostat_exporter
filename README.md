@@ -35,7 +35,7 @@ It needs `--privileged` to read the CPU registers. Binaries are on the [releases
 For Kubernetes, the Helm chart runs one pod per node with only the capabilities turbostat needs:
 
 ```bash
-helm install turbostat-exporter oci://ghcr.io/blackdark/charts/turbostat-exporter --version 0.1.0 # x-release-please-version
+helm install turbostat-exporter oci://ghcr.io/blackdark/charts/turbostat-exporter --version 0.1.1 # x-release-please-version
 ```
 
 Details: [docs/configuration.md](docs/configuration.md#kubernetes-and-helm).

@@ -1,8 +1,9 @@
 apiVersion: v2
 name: turbostat-exporter
-description: Prometheus exporter for turbostat CPU/core hardware metrics, deployed as a DaemonSet.
+description: Prometheus exporter for turbostat CPU/core hardware metrics,
+  deployed as a DaemonSet.
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "1.0.2"
 home: https://github.com/BlackDark/prometheus_turbostat_exporter
 sources:
