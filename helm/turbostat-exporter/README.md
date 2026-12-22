@@ -76,5 +76,5 @@ See [values.yaml](./values.yaml) for the full list. Notable ones:
 ## Releases
 
 This chart is versioned independently from the exporter application. See
-the repository root README's "Releasing" section for how chart releases
+the "Releasing" section in the repository's CONTRIBUTING.md for how chart releases
 are cut and published.
