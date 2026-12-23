@@ -38,7 +38,6 @@ func TestParseRows_SinglePackage(t *testing.T) {
 		t.Errorf("expected 32 cpu row, got %d", len(categorized["cpu"]))
 	}
 
-	// Check that percent columns are only in OtherPercent
 	row := categorized["cpu"][0]
 	for k := range row.OtherPercent {
 		if !strings.Contains(k, "%") {
@@ -83,7 +82,6 @@ func TestParseRows_SandyBridge(t *testing.T) {
 		t.Errorf("expected 32 cpu row, got %d", len(categorized["cpu"]))
 	}
 
-	// Check that percent columns are only in OtherPercent
 	row := categorized["cpu"][0]
 	for k := range row.OtherPercent {
 		if !strings.Contains(k, "%") {

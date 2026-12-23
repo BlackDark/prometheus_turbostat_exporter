@@ -83,7 +83,6 @@ func (p *TurbostatParser) ParseCategories(headers []string, rows [][]string) map
 
 	for _, row := range rows {
 		if len(row) > 0 && row[0] == "-" {
-			// Total row
 			continue
 		}
 		lengthMap[len(row)]++
@@ -177,7 +176,6 @@ func (p *TurbostatParser) ParseRowSimple(category string, headers []string, row 
 		if err != nil || math.IsNaN(val) {
 			continue
 		}
-		// round to 2 decimal places
 		val = math.Round(val*100) / 100
 
 		if i > p.categoryToRowLength["cpu"] && cpuResult == nil {
@@ -201,7 +199,6 @@ func (p *TurbostatParser) ParseRowSimple(category string, headers []string, row 
 	}
 	result[category] = append(result[category], tr)
 
-	// add duplicates where necessary
 	switch category {
 	case "package":
 		if coreResult != nil {
@@ -242,7 +239,6 @@ func (p *TurbostatParser) ParseRowsSimple(headers []string, rows [][]string) map
 
 		parsedRow := p.ParseRowSimple(category, headers, row)
 
-		// merge maps
 		for k, v := range parsedRow {
 			result[k] = append(result[k], v...)
 		}
@@ -282,7 +278,6 @@ func ParseTurbostatOutput(raw string) ([]string, [][]string, error) {
 			headers = fields
 			continue
 		}
-		// Skip repeated headers in the data
 		if strings.Join(fields, " ") == strings.Join(headers, " ") {
 			continue
 		}

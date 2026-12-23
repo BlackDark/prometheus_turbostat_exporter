@@ -79,7 +79,6 @@ func (e *TurbostatExporter) resetAll() {
 	e.totalPercent.Reset()
 }
 
-// Update uses the collected turbostat data of all TurbostatRows and configures the prometheus metrics.
 func (e *TurbostatExporter) Update(rows []TurbostatRow) {
 	e.resetAll()
 	for _, row := range rows {
