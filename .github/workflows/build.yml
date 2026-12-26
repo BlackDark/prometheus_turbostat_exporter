@@ -66,7 +66,7 @@ jobs:
         with:
           ref: ${{ inputs.tag }}
           persist-credentials: false
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2 # zizmor: ignore[cache-poisoning] saves only on main push
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0 # zizmor: ignore[cache-poisoning] saves only on main push
         with:
           cache_save: ${{ github.workflow == 'CI' && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
       - run: mise run check
@@ -90,7 +90,7 @@ jobs:
       - uses: rlespinasse/github-slug-action@0e3299190dac9a700da92a90de4556116ea965ed # v5.7.1
         with:
           short-length: 8
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2 # zizmor: ignore[cache-poisoning] saves only on main push
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0 # zizmor: ignore[cache-poisoning] saves only on main push
         with:
           install_args: go
           cache_save: ${{ github.workflow == 'CI' && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
@@ -117,7 +117,7 @@ jobs:
   workflow-lint:
     needs: changes
     if: needs.changes.outputs.lint == 'true'
-    uses: BlackDark/agent-presets/.github/workflows/lint.yml@62b2ad26f13ccfbced844e3e6060e350d6cb9942 # v1.1.0
+    uses: BlackDark/agent-presets/.github/workflows/lint.yml@a94c19d41c2504b299f56caf7d2af60be531309f # v1.2.0
 
   check:
     if: always()
