@@ -117,7 +117,7 @@ jobs:
   workflow-lint:
     needs: changes
     if: needs.changes.outputs.lint == 'true'
-    uses: BlackDark/agent-presets/.github/workflows/lint.yml@a94c19d41c2504b299f56caf7d2af60be531309f # v1.2.0
+    uses: BlackDark/agent-presets/.github/workflows/lint.yml@dacb535a670fe996ce68f2b6f780e9f22e3ad1ca # v1.3.0
 
   check:
     if: always()
