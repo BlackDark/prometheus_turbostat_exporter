@@ -47,6 +47,16 @@ func countTopologyColumns(headers []string) int {
 	return n
 }
 
+// isDataRow rejects warnings turbostat prints between rows: row lengths decide
+// each row's category, so one extra line shifts values to the wrong series.
+func isDataRow(fields []string) bool {
+	if fields[0] == "-" {
+		return true
+	}
+	_, err := strconv.ParseUint(fields[0], 0, 64)
+	return err == nil
+}
+
 // normalizeTopologyID keeps label values stable across turbostat versions:
 // turbostat 2026.04.21+ prints Core (and Module) IDs as "0x%x" instead of "%d".
 func normalizeTopologyID(id string) string {
@@ -283,6 +293,10 @@ func ParseTurbostatOutput(raw string) ([]string, [][]string, error) {
 			continue
 		}
 		if strings.Join(fields, " ") == strings.Join(headers, " ") {
+			continue
+		}
+		if !isDataRow(fields) {
+			log.Warn().Msgf("Ignoring unexpected line in turbostat output: %s", line)
 			continue
 		}
 		rows = append(rows, fields)

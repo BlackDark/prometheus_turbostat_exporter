@@ -172,3 +172,16 @@ func TestConcurrentScrapesShareOneCollection(t *testing.T) {
 		t.Errorf("turbostat ran %d times, want 1", got)
 	}
 }
+
+func TestScrapeRecoversFromTruncatedFirstOutput(t *testing.T) {
+	setTurbostat := fakeTurbostat(t)
+	scrape := newScraper(t)
+
+	setTurbostat("printf 'Core\\tCPU\\tAvg_MHz\\n-\\t-\\t125\\n0\\t0\\t80\\n'")
+	scrape()
+	setTurbostat(printFixture(t))
+
+	if body := scrape(); !strings.Contains(body, "turbostat_cores{") {
+		t.Errorf("core series missing after a truncated first output:\n%s", body)
+	}
+}
