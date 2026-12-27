@@ -97,6 +97,10 @@ func (p *TurbostatParser) ParseCategories(headers []string, rows [][]string) map
 
 	log.Debug().Msgf("Found %d different row lengths: %v", len(lengths), lengths)
 
+	if len(lengths) == 0 {
+		return rowLengthToCategory
+	}
+
 	switch len(lengths) {
 	case 4:
 		rowLengthToCategory[lengths[3]] = "total"

@@ -19,6 +19,7 @@ See how deeply your CPUs sleep, per core and per package, in Grafana.
 
 - **All columns**: metrics are registered from whatever turbostat reports on your CPU.
 - **Background mode**: collect on an interval instead of on each scrape.
+- **Collection status**: a failed turbostat run shows up [as a metric](docs/configuration.md#collection-status) instead of stopping the exporter.
 - **Optional basic auth** on `/metrics`.
 - **Dashboards**: in [dashboards/](dashboards) or [on Grafana.com](https://grafana.com/grafana/dashboards/23537).
 

@@ -4,6 +4,7 @@ import (
 	"blackdark/turbostat-exporter/internal"
 	"bytes"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"net/http"
@@ -11,12 +12,15 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/joho/godotenv"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
+	"golang.org/x/sync/singleflight"
 )
 
 var (
@@ -29,6 +33,7 @@ var (
 	basicAuthPassword         string
 	basicAuthEnabled          = false
 	listenAddr                = "0.0.0.0:9101"
+	turbostatGracePeriod      = 10 * time.Second
 )
 
 func main() {
@@ -42,47 +47,75 @@ func main() {
 	log.Logger = log.Output(zerolog.ConsoleWriter{Out: os.Stderr})
 	zerolog.SetGlobalLevel(zerolog.InfoLevel)
 
-	parser := internal.NewTurbostatParser()
 	exporter := internal.NewTurbostatExporter()
+	prometheus.MustRegister(exporter)
 
-	updateFunc := createUpdateFunc(parser, exporter)
-
-	startServer(context.TODO(), updateFunc)
+	startServer(context.TODO(), createUpdateFunc(exporter))
 }
 
-func createUpdateFunc(parser *internal.TurbostatParser, exporter *internal.TurbostatExporter) func(time.Duration) {
+func createUpdateFunc(exporter *internal.TurbostatExporter) func(time.Duration) {
 	return func(sleepDuration time.Duration) {
-		content, err := executeProgram(int(sleepDuration / time.Second))
+		rows, err := collectRows(sleepDuration)
 		if err != nil {
-			log.Fatal().Err(err).Msg("Failed to run turbostat")
+			log.Error().Err(err).Msg("Failed to collect turbostat metrics")
+			exporter.Fail()
+			return
 		}
+		exporter.Update(rows, time.Now())
+	}
+}
 
-		headers, rows, err := internal.ParseTurbostatOutput(content)
-		if err != nil {
-			log.Fatal().Err(err).Msg("Failed to parse turbostat output")
+func collectRows(sleepDuration time.Duration) ([]internal.TurbostatRow, error) {
+	content, err := executeProgram(sleepDuration)
+	if err != nil {
+		return nil, err
+	}
+
+	headers, rows, err := internal.ParseTurbostatOutput(content)
+	if err != nil {
+		return nil, fmt.Errorf("parse turbostat output: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, errors.New("parse turbostat output: no data lines")
+	}
+
+	log.Debug().Msgf("Found %d headers, %d data lines", len(headers), len(rows))
+	log.Debug().Msgf("Headers: %s", headers)
+
+	// A parser caches the row layout of its first input, so one truncated output
+	// must not decide how later collections are read.
+	parsedRows := internal.NewTurbostatParser().ParseRowsSimple(headers, rows)
+
+	var extractedCategories strings.Builder
+	extractedCategories.WriteString("Categories found - ")
+	for _, cat := range []string{"package", "core", "cpu", "total"} {
+		catRows := parsedRows[cat]
+		fmt.Fprintf(&extractedCategories, "%s: %d, ", cat, len(catRows))
+	}
+
+	log.Debug().Msgf("%s", extractedCategories.String())
+
+	allRows := make([]internal.TurbostatRow, 0)
+	for _, v := range parsedRows {
+		for _, r := range v {
+			allRows = append(allRows, *r)
 		}
+	}
+	return allRows, nil
+}
 
-		log.Debug().Msgf("Found %d headers, %d data lines", len(headers), len(rows))
-		log.Debug().Msgf("Headers: %s", headers)
-
-		parsedRows := parser.ParseRowsSimple(headers, rows)
-
-		var extractedCategories strings.Builder
-		extractedCategories.WriteString("Categories found - ")
-		for _, cat := range []string{"package", "core", "cpu", "total"} {
-			catRows := parsedRows[cat]
-			fmt.Fprintf(&extractedCategories, "%s: %d, ", cat, len(catRows))
+// newMetricsHandler runs collect before serving. Requests that arrive while a
+// collection is running wait for it instead of starting their own.
+func newMetricsHandler(collect func(), metrics http.Handler) http.HandlerFunc {
+	var inflight singleflight.Group
+	return func(w http.ResponseWriter, r *http.Request) {
+		if collect != nil {
+			_, _, _ = inflight.Do("", func() (any, error) {
+				collect()
+				return nil, nil
+			})
 		}
-
-		log.Debug().Msgf("%s", extractedCategories.String())
-
-		allRows := make([]internal.TurbostatRow, 0)
-		for _, v := range parsedRows {
-			for _, r := range v {
-				allRows = append(allRows, *r)
-			}
-		}
-		exporter.Update(allRows)
+		metrics.ServeHTTP(w, r)
 	}
 }
 
@@ -112,12 +145,11 @@ func startServer(ctx context.Context, updateFunc func(time.Duration)) {
 		}()
 	}
 
-	metricsHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !isBackgroundMode {
-			updateFunc(defaultSleepTimer)
-		}
-		promhttp.Handler().ServeHTTP(w, r)
-	})
+	var collectOnRequest func()
+	if !isBackgroundMode {
+		collectOnRequest = func() { updateFunc(defaultSleepTimer) }
+	}
+	metricsHandler := newMetricsHandler(collectOnRequest, promhttp.Handler())
 
 	if basicAuthEnabled {
 		metricsHandler = internal.BasicAuth(metricsHandler, basicAuthUsername, basicAuthPassword)
@@ -136,9 +168,7 @@ func startServer(ctx context.Context, updateFunc func(time.Duration)) {
 	log.Fatal().Err(server.ListenAndServe()).Msg("")
 }
 
-func executeProgram(collectTimeSeconds int) (string, error) {
-	var cmd *exec.Cmd
-
+func executeProgram(collectTime time.Duration) (string, error) {
 	if isCommandCat {
 		content, err := os.ReadFile("data/sandy-bridge.tsv")
 		if err != nil {
@@ -146,18 +176,31 @@ func executeProgram(collectTimeSeconds int) (string, error) {
 		}
 		return string(content), nil
 	}
+
+	timeout := collectTime + turbostatGracePeriod
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
 	// Use /bin/sh -c to run turbostat as a child of the shell, not Go
-	turbostatCmd := fmt.Sprintf("turbostat --quiet sleep %d", collectTimeSeconds)
-	cmd = exec.Command("/bin/sh", "-c", turbostatCmd)
+	turbostatCmd := fmt.Sprintf("turbostat --quiet sleep %d", int(collectTime/time.Second))
+	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", turbostatCmd)
 	log.Trace().Msgf("Executing command: %s", turbostatCmd)
+
+	// Killing only the shell would leave turbostat running, so kill the group.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = time.Second
 
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
 
-	if err := cmd.Run(); err != nil {
-		log.Fatal().Err(err).Msg("Failed to run turbostat")
-		return "", err
+	err := cmd.Run()
+	if ctx.Err() != nil {
+		return "", fmt.Errorf("turbostat did not finish within %s", timeout)
+	}
+	if err != nil {
+		return "", fmt.Errorf("run turbostat: %w: %s", err, strings.TrimSpace(out.String()))
 	}
 
 	return out.String(), nil
