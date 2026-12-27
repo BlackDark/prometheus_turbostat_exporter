@@ -87,6 +87,7 @@ func TestScrapeReportsCollectionFailures(t *testing.T) {
 		"non-zero exit": "echo 'no access to msr' >&2; exit 1",
 		"no header":     "echo garbage",
 		"header only":   "printf 'Core\\tCPU\\tAvg_MHz\\n'",
+		"no numbers":    "printf 'Core\\tCPU\\tAvg_MHz\\n-\\t-\\tinvalid\\n'",
 	}
 	for name, script := range failures {
 		t.Run(name, func(t *testing.T) {

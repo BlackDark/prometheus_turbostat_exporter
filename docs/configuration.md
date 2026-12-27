@@ -26,8 +26,8 @@ then left out until a collection succeeds again, and `/metrics` still returns
 `time() - turbostat_last_success_timestamp_seconds` also catches a collector that
 stopped updating.
 
-Without background mode, scrapes that arrive during a collection wait for it and
-get its result.
+Without background mode, scrapes that arrive during a collection wait for it
+instead of starting their own.
 
 ## Kubernetes and Helm
 

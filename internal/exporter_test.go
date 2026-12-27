@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -9,40 +10,50 @@ import (
 )
 
 func TestScrapeNeverSeesPartialUpdate(t *testing.T) {
-	var rows []TurbostatRow
+	var first, second []TurbostatRow
 	for _, categoryRows := range parseFixture(t, "../data/prox.tsv") {
 		for _, row := range categoryRows {
-			rows = append(rows, *row)
+			first = append(first, *row)
+			changed := row.CloneWithCategory(row.Category)
+			for name := range changed.Other {
+				changed.Other[name]++
+			}
+			for name := range changed.OtherPercent {
+				changed.OtherPercent[name]++
+			}
+			second = append(second, *changed)
 		}
 	}
 
 	exporter := NewTurbostatExporter()
 	registry := prometheus.NewRegistry()
 	registry.MustRegister(exporter)
-	countSeries := func() int {
+	gather := func() string {
 		families, err := registry.Gather()
 		if err != nil {
 			t.Fatal(err)
 		}
-		n := 0
-		for _, family := range families {
-			n += len(family.GetMetric())
-		}
-		return n
+		return fmt.Sprint(families)
 	}
 
-	exporter.Update(rows, time.Unix(1, 0))
-	want := countSeries()
+	exporter.Update(second, time.Unix(2, 0))
+	wantSecond := gather()
+	exporter.Update(first, time.Unix(1, 0))
+	wantFirst := gather()
+	if wantFirst == wantSecond {
+		t.Fatal("the two collections must differ")
+	}
 
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		for range 200 {
-			exporter.Update(rows, time.Unix(2, 0))
+		for range 100 {
+			exporter.Update(second, time.Unix(2, 0))
+			exporter.Update(first, time.Unix(1, 0))
 		}
 	})
 	for range 200 {
-		if got := countSeries(); got != want {
-			t.Errorf("saw %d series, want %d", got, want)
+		if got := gather(); got != wantFirst && got != wantSecond {
+			t.Error("scrape mixed two collections")
 			break
 		}
 	}

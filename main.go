@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -75,10 +76,6 @@ func collectRows(sleepDuration time.Duration) ([]internal.TurbostatRow, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse turbostat output: %w", err)
 	}
-	if len(rows) == 0 {
-		return nil, errors.New("parse turbostat output: no data lines")
-	}
-
 	log.Debug().Msgf("Found %d headers, %d data lines", len(headers), len(rows))
 	log.Debug().Msgf("Headers: %s", headers)
 
@@ -101,7 +98,14 @@ func collectRows(sleepDuration time.Duration) ([]internal.TurbostatRow, error) {
 			allRows = append(allRows, *r)
 		}
 	}
+	if !slices.ContainsFunc(allRows, hasMeasurement) {
+		return nil, errors.New("parse turbostat output: no measurements")
+	}
 	return allRows, nil
+}
+
+func hasMeasurement(row internal.TurbostatRow) bool {
+	return len(row.Other) > 0 || len(row.OtherPercent) > 0
 }
 
 // newMetricsHandler runs collect before serving. Requests that arrive while a
