@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -183,5 +184,42 @@ func TestScrapeRecoversFromTruncatedFirstOutput(t *testing.T) {
 
 	if body := scrape(); !strings.Contains(body, "turbostat_cores{") {
 		t.Errorf("core series missing after a truncated first output:\n%s", body)
+	}
+}
+
+func TestInterruptStopsExporterAndTurbostat(t *testing.T) {
+	if os.Getenv("COLLECT_UNTIL_INTERRUPTED") == "1" {
+		_, _ = executeProgram(10 * time.Second)
+		os.Exit(1)
+	}
+	dir := t.TempDir()
+	started, survived := filepath.Join(dir, "started"), filepath.Join(dir, "survived")
+	fakeTurbostat(t)("touch '" + started + "'; sleep 2; touch '" + survived + "'")
+	//nolint:gosec // re-runs this test binary
+	exporter := exec.Command(os.Args[0], "-test.run=^TestInterruptStopsExporterAndTurbostat$")
+	exporter.Env = append(os.Environ(), "COLLECT_UNTIL_INTERRUPTED=1")
+	if err := exporter.Start(); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, err := os.Stat(started); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			_ = exporter.Process.Kill()
+			t.Fatal("turbostat did not start")
+		}
+	}
+
+	if err := exporter.Process.Signal(os.Interrupt); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := exporter.Wait(); err != nil {
+		t.Errorf("exporter did not exit cleanly: %v", err)
+	}
+	time.Sleep(2500 * time.Millisecond)
+	if _, err := os.Stat(survived); err == nil {
+		t.Error("turbostat kept running after the interrupt")
 	}
 }

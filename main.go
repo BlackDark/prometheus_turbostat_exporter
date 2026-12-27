@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"slices"
 	"strconv"
 	"strings"
@@ -182,8 +183,10 @@ func executeProgram(collectTime time.Duration) (string, error) {
 	}
 
 	timeout := collectTime + turbostatGracePeriod
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
+	// The child has its own process group, so a terminal's Ctrl-C does not reach
+	// it: catch the signal while it runs and let the cancellation kill the group.
+	interrupted, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, cancel := context.WithTimeout(interrupted, timeout)
 
 	// Use /bin/sh -c to run turbostat as a child of the shell, not Go
 	turbostatCmd := fmt.Sprintf("turbostat --quiet sleep %d", int(collectTime/time.Second))
@@ -200,7 +203,13 @@ func executeProgram(collectTime time.Duration) (string, error) {
 	cmd.Stderr = &out
 
 	err := cmd.Run()
-	if ctx.Err() != nil {
+	wasInterrupted, timedOut := interrupted.Err() != nil, ctx.Err() != nil
+	cancel()
+	stop()
+	if wasInterrupted {
+		os.Exit(0)
+	}
+	if timedOut {
 		return "", fmt.Errorf("turbostat did not finish within %s", timeout)
 	}
 	if err != nil {
