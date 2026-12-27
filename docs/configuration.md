@@ -11,6 +11,24 @@ Set environment variables, directly or in a `.env` file:
 - `TURBOSTAT_BASIC_AUTH_ENABLED`: Enable HTTP basic auth on `/metrics` if set to `true`.
 - `TURBOSTAT_BASIC_AUTH_USERNAME` / `TURBOSTAT_BASIC_AUTH_PASSWORD`: Required when basic auth is enabled.
 
+## Collection status
+
+| Metric | Value |
+|---|---|
+| `turbostat_collect_success` | `1` if the last collection succeeded, `0` if it failed. |
+| `turbostat_last_success_timestamp_seconds` | Unix time of the last successful collection, `0` if there was none. |
+
+A collection fails when turbostat exits with an error, prints output that cannot
+be parsed, or runs more than 10 seconds longer than
+`TURBOSTAT_EXPORTER_DEFAULT_COLLECT_SECONDS`. The `turbostat_*` measurements are
+then left out until a collection succeeds again, and `/metrics` still returns
+`200`. To alert on it, use `turbostat_collect_success == 0`. In background mode,
+`time() - turbostat_last_success_timestamp_seconds` also catches a collector that
+stopped updating.
+
+Without background mode, scrapes that arrive during a collection wait for it
+instead of starting their own.
+
 ## Kubernetes and Helm
 
 A Helm chart is available at [`helm/turbostat-exporter`](../helm/turbostat-exporter),

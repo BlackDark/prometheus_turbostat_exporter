@@ -147,6 +147,21 @@ Core	CPU	Avg_MHz	Busy%
 	}
 }
 
+func TestParseOutput_WarningBetweenRows(t *testing.T) {
+	_, rows, err := ParseTurbostatOutput(`Core	CPU	Avg_MHz	Busy%
+-	-	125	6.57
+turbostat: cpu3 msr 0x611 read failed
+0x0	0	80	9.91
+`)
+
+	if err != nil {
+		t.Fatalf("expected parsing turbostat output to succeed, got error: %v", err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("expected 2 data rows, got %d: %v", len(rows), rows)
+	}
+}
+
 func TestParseOutput_RealWithSeconds(t *testing.T) {
 	headers, rows, err := ParseTurbostatOutput(`0.007923 sec
 Core CPU Test
