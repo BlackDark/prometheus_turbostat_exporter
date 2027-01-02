@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.4](https://github.com/BlackDark/prometheus_turbostat_exporter/compare/v1.0.3...v1.0.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/rs/zerolog to v1.36.0 ([#113](https://github.com/BlackDark/prometheus_turbostat_exporter/issues/113)) ([352f422](https://github.com/BlackDark/prometheus_turbostat_exporter/commit/352f422a8c11cf7ace98ecd1cb270472f605b02f))
+
 ## [1.0.3](https://github.com/BlackDark/prometheus_turbostat_exporter/compare/v1.0.2...v1.0.3) (2026-12-27)
 
 
