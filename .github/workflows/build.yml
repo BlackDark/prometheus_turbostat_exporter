@@ -29,8 +29,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      code: ${{ steps.areas.outputs.code }}
-      lint: ${{ steps.areas.outputs.lint }}
+      lint: ${{ steps.areas.outputs.code }}
+      build: ${{ steps.areas.outputs.code }}
+      workflow-lint: ${{ steps.areas.outputs.config }}
+      workflows: ${{ steps.areas.outputs.workflows }}
+      renovate: ${{ steps.areas.outputs.renovate }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,25 +43,32 @@ jobs:
       - id: areas
         run: |
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-            { echo "code=true"; echo "lint=true"; } >> "$GITHUB_OUTPUT"
+            { echo "code=true"; echo "config=true"; echo "workflows=true"; echo "renovate=true"; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git diff --no-renames --name-only -z HEAD^1 HEAD > "$RUNNER_TEMP/changed-paths"
-          code=false; lint=false
+          code=false; workflows=false; renovate=false
           while IFS= read -r -d '' path; do
             case "$path" in
               docs/* | *.md | LICENSE) ;;
-              .github/workflows/build.yml) code=true; lint=true ;;
-              mise.toml | .mise.toml | mise.lock | .mise.lock | .config/mise* | mise/* | .mise/*) code=true; lint=true ;;
-              .github/* | renovate.json | renovate.json5) lint=true ;;
+              .github/workflows/build.yml) code=true ;;
+              mise.toml | .mise.toml | mise.lock | .mise.lock | .config/mise* | mise/* | .mise/*) code=true ;;
+              .github/* | renovate.json | renovate.json5) ;;
               *) code=true ;;
             esac
+            case "$path" in # lint tools read only these
+              .github/workflows/build.yml) workflows=true renovate=true ;; # pins lint.yml, which pins the validator
+              .github/workflows/* | .github/actions/* | .github/actionlint.yaml | .github/actionlint.yml | .github/zizmor.yml | .github/zizmor.yaml | zizmor.yml | zizmor.yaml) workflows=true ;;
+              renovate.json | renovate.json5 | renovate.jsonc | .renovaterc | .renovaterc.json | .renovaterc.json5 | .renovaterc.jsonc | .github/renovate.json | .github/renovate.json5 | .github/renovate.jsonc) renovate=true ;;
+            esac
           done < "$RUNNER_TEMP/changed-paths"
-          { echo "code=$code"; echo "lint=$lint"; } >> "$GITHUB_OUTPUT"
+          config=false
+          if [ "$workflows" = true ] || [ "$renovate" = true ]; then config=true; fi
+          { echo "code=$code"; echo "config=$config"; echo "workflows=$workflows"; echo "renovate=$renovate"; } >> "$GITHUB_OUTPUT"
 
   lint:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.lint == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -73,7 +83,7 @@ jobs:
 
   build:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     # contents: write is only used by the tag-only Release step below.
     permissions:
@@ -116,8 +126,12 @@ jobs:
 
   workflow-lint:
     needs: changes
-    if: needs.changes.outputs.lint == 'true'
-    uses: BlackDark/agent-presets/.github/workflows/lint.yml@dacb535a670fe996ce68f2b6f780e9f22e3ad1ca # v1.3.0
+    if: needs.changes.outputs.workflow-lint == 'true'
+    uses: BlackDark/agent-presets/.github/workflows/lint.yml@36d50b127f487b86ecc51694d66b6dc139c02a70 # v1.7.0
+    with:
+      actionlint: ${{ needs.changes.outputs.workflows == 'true' }}
+      zizmor: ${{ needs.changes.outputs.workflows == 'true' }}
+      renovate: ${{ needs.changes.outputs.renovate == 'true' }}
 
   check:
     if: always()
@@ -125,5 +139,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
+      # lint.yml compares this step: the same in every repo, change what `changes` outputs instead.
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -e '(.changes.outputs // {}) as $want
+            | length > 0 and all(to_entries[]; .value.result == "success"
+                or (.value.result == "skipped" and $want[.key] == "false"))' <<< "$NEEDS" > /dev/null || {
+            echo "::error::draft PR, a job failed, or a job was skipped that changes did not deselect"
+            jq 'map_values(.result)' <<< "$NEEDS"; exit 1; }
